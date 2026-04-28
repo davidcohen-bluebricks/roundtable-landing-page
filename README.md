@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bluebricks Roundtable Landing Page
 
-## Getting Started
+Landing page for the May 22, 2026 invite-only virtual roundtable: **Where AI Actually Works in Cloud Infrastructure**. Visitors RSVP and submissions are pushed to HubSpot as contacts.
 
-First, run the development server:
+## Stack
+
+- Next.js 16 (App Router) + TypeScript
+- Tailwind CSS v4
+- react-hook-form + zod for the RSVP form
+- HubSpot Contacts API (private app token) for lead capture
+
+## Getting started
 
 ```bash
+# 1. Install deps (already done if you scaffolded just now)
+npm install
+
+# 2. Configure HubSpot
+cp .env.local.example .env.local
+# Then open .env.local and paste your HubSpot private app token.
+
+# 3. Run dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000> in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## HubSpot setup (one-time)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. In HubSpot, go to **Settings → Integrations → Private Apps → Create a private app**.
+2. Name it something like "Roundtable Landing Page".
+3. Under **Scopes → CRM**, enable `crm.objects.contacts.write` (and `crm.objects.contacts.read` if you want).
+4. Copy the access token into `.env.local` as `HUBSPOT_PRIVATE_APP_TOKEN`.
 
-## Learn More
+Submissions create a HubSpot contact with:
 
-To learn more about Next.js, take a look at the following resources:
+- `firstname`, `lastname`, `email`, `company`, `jobtitle`
+- `lifecyclestage = lead`
+- `hs_lead_status = NEW`
+- `hs_analytics_source = OFFLINE`
+- `hs_analytics_source_data_1 = "Roundtable — May 22, 2026 (AI in Cloud Infrastructure)"` — use this to filter the guest list in HubSpot.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+If a contact with the same email already exists, the route updates them instead of failing.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The optional "what AI-in-infra problem are you tackling?" answer is logged server-side; attaching it as a HubSpot timeline note is left as a TODO in `app/api/rsvp/route.ts`.
 
-## Deploy on Vercel
+## Deploy
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The fastest path is Vercel:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push this directory to a GitHub repo.
+2. Import into Vercel.
+3. Set `HUBSPOT_PRIVATE_APP_TOKEN` in the Vercel project settings.
+4. Ship.
+
+## Project layout
+
+```
+app/
+  layout.tsx              # Geist font, OG metadata
+  page.tsx                # Composes the page sections
+  globals.css             # Tailwind + theme tokens
+  components/
+    Header.tsx
+    Hero.tsx
+    Agenda.tsx            # The three discussion questions
+    Details.tsx
+    RsvpForm.tsx          # Client component, react-hook-form + zod
+    Footer.tsx
+  api/rsvp/route.ts       # POST handler → HubSpot
+lib/
+  schema.ts               # Shared zod schema for the RSVP payload
+  hubspot.ts              # createOrUpdateContact() wrapper
+```
